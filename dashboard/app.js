@@ -299,6 +299,48 @@
     );
   }
 
+  // A short list under the board: the fastest movers by seven-day growth, or the protocols
+  // most recently listed. Each row opens the same detail view as the board's rows.
+  function shortList(title, caption, list, kind) {
+    var tbody = el('tbody');
+    list.forEach(function (r) {
+      var fourth = kind === 'growth'
+        ? el('td', { class: 'num ' + (r.change_7d !== null && r.change_7d >= 0 ? 'pos' : 'neg'), text: fmtPct(r.change_7d) })
+        : el('td', { class: 'num', text: r.listed_at || 'n/a' });
+      var tr = el('tr', {
+        tabindex: '0',
+        onclick: function () { openDetail(r.slug); },
+        onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(r.slug); } }
+      },
+        el('td', { class: 'num', text: String(r.rank) }),
+        el('td', null, el('div', { class: 'name' },
+          el('b', { text: r.name }),
+          el('span', { class: 'sub', text: (r.category || 'Other') + ' on ' + (r.chains && r.chains.length ? r.chains.slice(0, 2).join(', ') : 'an unnamed chain') })
+        )),
+        el('td', { class: 'num', text: fmtUsd(r.tvl_usd) }),
+        fourth,
+        el('td', { class: 'num', text: fmtUsd(r.implied_value_usd) })
+      );
+      tbody.appendChild(tr);
+    });
+    return el('section', { class: 'panel model' },
+      el('h2', { text: title }),
+      el('div', { class: 'table-wrap' },
+        el('table', null,
+          el('caption', { class: 'sub', text: caption }),
+          el('thead', null, el('tr', null,
+            el('th', { scope: 'col', text: 'Rank' }),
+            el('th', { scope: 'col', text: 'Protocol' }),
+            el('th', { scope: 'col', text: 'TVL' }),
+            el('th', { scope: 'col', text: kind === 'growth' ? '7d growth' : 'Listed' }),
+            el('th', { scope: 'col', text: 'Implied value' })
+          )),
+          tbody
+        )
+      )
+    );
+  }
+
   function modelPanel() {
     var m = DATA.model;
     var compRows = DATA.multiples.map(function (x) {
@@ -382,7 +424,11 @@
     shell.appendChild(lede());
     shell.appendChild(controls());
     shell.appendChild(state.tab === 'pre-token' ? boardTable() : liveTable());
-    if (state.tab === 'pre-token') shell.appendChild(modelPanel());
+    if (state.tab === 'pre-token') {
+      shell.appendChild(shortList('Fastest movers', 'The pre-token protocols whose TVL grew fastest over seven days. Momentum is a signal, not a promise: a fast mover can cool as fast as it heated.', DATA.movers, 'growth'));
+      shell.appendChild(shortList('Fresh on the radar', 'The pre-token protocols most recently listed by DefiLlama. Young protocols carry the least track record and the longest runway.', DATA.fresh, 'listed'));
+      shell.appendChild(modelPanel());
+    }
     app.appendChild(shell);
     app.setAttribute('aria-busy', 'false');
     if (!dialog.isConnected) app.appendChild(dialog);

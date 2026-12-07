@@ -152,6 +152,20 @@ export interface CategoryMultiple {
   live_count: number;
 }
 
+/** One protocol in a short list: the movers and the fresh listings. */
+export interface MoverRow {
+  rank: number;
+  slug: string;
+  name: string;
+  category: string | null;
+  chains: string[];
+  tvl_usd: number;
+  change_7d: number | null;
+  listed_at: string | null;
+  age_days: number | null;
+  implied_value_usd: number;
+}
+
 /** Everything the dashboard needs: the board, the live set, the comparables, the model. */
 export interface RadarData {
   as_of: string;
@@ -167,6 +181,8 @@ export interface RadarData {
   multiples: CategoryMultiple[];
   rows: RadarRow[];
   live: LiveRow[];
+  movers: MoverRow[];
+  fresh: MoverRow[];
 }
 
 /** Why the snapshot is not one this model can score. */
@@ -445,6 +461,40 @@ export function multiplesTable(snapshot: Snapshot, model: ModelConstants = MODEL
   return { global: round4(Math.min(model.multiple_cap, Math.max(model.multiple_floor, global))), rows };
 }
 
+/** A board row's short form for the movers and fresh lists. */
+export function moverRow(row: BoardRow): MoverRow {
+  return {
+    rank: row.rank,
+    slug: row.slug,
+    name: row.name,
+    category: row.category,
+    chains: row.chains,
+    tvl_usd: row.tvl_usd,
+    change_7d: row.change_7d,
+    listed_at: row.listed_at,
+    age_days: row.age_days,
+    implied_value_usd: row.implied_value_usd,
+  };
+}
+
+/** The fastest movers: the board's rows with the strongest seven-day TVL growth. */
+export function topMovers(board: BoardRow[], count: number): MoverRow[] {
+  return board
+    .filter((r) => r.change_7d !== null && r.change_7d > 0)
+    .sort((a, b) => (b.change_7d ?? 0) - (a.change_7d ?? 0) || b.tvl_usd - a.tvl_usd)
+    .slice(0, count)
+    .map(moverRow);
+}
+
+/** The fresh listings: the board's rows most recently listed by DefiLlama. */
+export function freshListings(board: BoardRow[], count: number): MoverRow[] {
+  return board
+    .filter((r) => r.listed_at !== null)
+    .sort((a, b) => (b.listed_at ?? '').localeCompare(a.listed_at ?? '') || b.tvl_usd - a.tvl_usd)
+    .slice(0, count)
+    .map(moverRow);
+}
+
 /** A board row's compact form for data.js, with the farm plan generated in the page. */
 export function radarRow(row: BoardRow): RadarRow {
   return {
@@ -486,6 +536,8 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     multiples: rows,
     rows: board.map(radarRow),
     live,
+    movers: topMovers(board, 8),
+    fresh: freshListings(board, 8),
   };
   return { board, radar };
 }
